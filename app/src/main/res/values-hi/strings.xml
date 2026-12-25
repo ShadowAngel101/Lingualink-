@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">दुनिया से जुड़ें, आसानी से अनुवाद करें।</string>
+    <string name="sign_in_google">Google से साइन इन करें</string>
+    <string name="sign_out">साइन आउट</string>
+    <string name="nav_chats">चैट</string>
+    <string name="nav_discover">खोजें</string>
+    <string name="nav_learn">सीखें</string>
+    <string name="nav_gallery">गैलरी</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+    <string name="offline_banner">ऑफ़लाइन मोड — सहेजी गई गतिविधि दिख रही है</string>
+    <string name="notif_channel_messages">चैट संदेश</string>
+    <string name="notif_channel_messages_desc">नए अनूदित संदेशों और उत्तरों की सूचनाएँ</string>
+    <string name="notif_channel_likes">पसंद</string>
+    <string name="notif_channel_likes_desc">जब सदस्य आपकी पोस्ट पसंद करें तो सूचनाएँ</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / माह</string>
+    <string name="plus_tier_summary">वैकल्पिक सदस्यता जो वीडियो पोस्टिंग और Plus बैज अनलॉक करती है।</string>
+    <string name="plus_creator_note">मुफ़्त संस्करण में लेखन, फ़ोटो, कला, असीमित अनुवाद, रूम, क्विज़, उच्चारण अभ्यास और मुफ़्त वीडियो स्टडी रूम शामिल हैं — बिना विज्ञापनों के।</string>
+</resources>

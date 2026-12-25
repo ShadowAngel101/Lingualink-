@@ -1,0 +1,6 @@
+{
+  "name": "LinguaLink",
+  "description": "Connect globally with real-time chat translation, interest-based matchmaking, native speaker rooms, interactive language quizzes, voice pronunciation practice, and study video rooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

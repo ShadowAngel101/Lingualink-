@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">تواصل مع العالم وترجم بسهولة.</string>
+    <string name="sign_in_google">تسجيل الدخول عبر Google</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="nav_chats">المحادثات</string>
+    <string name="nav_discover">استكشاف</string>
+    <string name="nav_learn">تعلّم</string>
+    <string name="nav_gallery">المعرض</string>
+    <string name="nav_profile">حسابي</string>
+    <string name="offline_banner">وضع غير متصل — عرض النشاط المحفوظ</string>
+    <string name="notif_channel_messages">رسائل المحادثة</string>
+    <string name="notif_channel_messages_desc">إشعارات الرسائل المترجمة والردود الجديدة</string>
+    <string name="notif_channel_likes">الإعجابات</string>
+    <string name="notif_channel_likes_desc">إشعارات عند إعجاب الأعضاء بمنشوراتك</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / شهر</string>
+    <string name="plus_tier_summary">اشتراك اختياري يفتح نشر الفيديو وشارة Plus.</string>
+    <string name="plus_creator_note">تشمل الخطة المجانية الكتابة والصور والفن والترجمة غير المحدودة والغرف والاختبارات وتدريب النطق وغرف الفيديو المجانية بدون إعلانات.</string>
+</resources>

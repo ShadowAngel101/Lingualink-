@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">Connectez-vous au monde, traduisez sans effort.</string>
+    <string name="sign_in_google">Se connecter avec Google</string>
+    <string name="sign_out">Déconnexion</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_discover">Découvrir</string>
+    <string name="nav_learn">Apprendre</string>
+    <string name="nav_gallery">Galerie</string>
+    <string name="nav_profile">Profil</string>
+    <string name="offline_banner">Hors ligne — activité en cache affichée</string>
+    <string name="notif_channel_messages">Messages</string>
+    <string name="notif_channel_messages_desc">Notifications pour les nouveaux messages traduits et réponses</string>
+    <string name="notif_channel_likes">J’aime</string>
+    <string name="notif_channel_likes_desc">Notifications lorsque des membres aiment vos créations</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / mois</string>
+    <string name="plus_tier_summary">Abonnement optionnel débloquant la publication de vidéos et un badge Plus.</string>
+    <string name="plus_creator_note">La version gratuite inclut écrits, photos, art, traduction illimitée, salons natifs, quiz, prononciation et salons vidéo — sans publicité.</string>
+</resources>

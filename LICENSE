@@ -1,0 +1,52 @@
+PROPRIETARY SOFTWARE & CREATOR LICENSE AGREEMENT
+
+Copyright (c) 2026 LinguaLink Owner & Controller (analyistai@gmail.com). All rights reserved.
+
+This software application ("LinguaLink"), including all source code, compiled
+binaries, user interface designs, visual layouts, branding, original artwork,
+audio/visual assets, database schemas, security rules, and documentation
+(collectively, the "Product"), is the exclusive intellectual property of the
+registered LinguaLink Owner & Controller (analyistai@gmail.com) ("Creator").
+
+IMPORTANT NOTICE: This template is provided as a starting draft to establish
+copyright and proprietary licensing intent. Consult a qualified attorney to
+finalize legal entity details and jurisdiction before commercial distribution.
+
+1. RESERVATION OF RIGHTS
+   No license, ownership, or intellectual property right is granted to any user,
+   distributor, or third party except the limited, revocable, non-exclusive,
+   non-transferable right to download and use the official compiled LinguaLink
+   application for personal, non-commercial language learning and social
+   communication in accordance with the Terms of Service.
+
+2. PROHIBITED ACTIONS
+   Without prior written permission from the Creator, you may NOT:
+   a) Copy, reproduce, distribute, republish, sublicense, sell, rent, lease, or
+      otherwise exploit any part of the Product or its source code.
+   b) Reverse engineer, decompile, disassemble, or attempt to derive the source
+      code, algorithms, security rules, or internal architecture of the Product.
+   c) Clone, rebrand, scrape, harvest data from, or build a competing or
+      derivative service using any portion of the Product, its UI designs, or
+      its original assets.
+   d) Remove, alter, or obscure any copyright (c), trademark, attribution, or
+      proprietary notice displayed in the Product or source files.
+   e) Bypass, probe, or interfere with authentication, App Check, content
+      moderation, or 1-week ban enforcement protocols.
+
+3. TRADEMARKS & BRANDING
+   "LinguaLink" and its associated icon, visual identity, and original graphics
+   are claimed as proprietary branding of the Creator. Unauthorized use in
+   connection with any other product or service is strictly prohibited.
+
+4. THIRD-PARTY OPEN-SOURCE COMPONENTS
+   LinguaLink uses third-party open-source libraries and SDKs (including AndroidX,
+   Jetpack Compose, Material Components, Coil, Kotlin Coroutines, and Firebase
+   SDKs). Each third-party component remains subject to its own respective
+   open-source license terms and notices.
+
+5. DISCLAIMER & TERMINATION
+   The Product is provided "AS IS" without warranty of any kind. Any violation
+   of this License or the Terms of Service automatically terminates your limited
+   right to use the Product.
+
+Contact for licensing, permissions, or IP inquiries (Owner & Controller): analyistai@gmail.com

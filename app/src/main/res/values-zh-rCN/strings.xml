@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">连接世界，轻松翻译。</string>
+    <string name="sign_in_google">使用 Google 登录</string>
+    <string name="sign_out">退出登录</string>
+    <string name="nav_chats">聊天</string>
+    <string name="nav_discover">发现</string>
+    <string name="nav_learn">学习</string>
+    <string name="nav_gallery">画廊</string>
+    <string name="nav_profile">我的</string>
+    <string name="offline_banner">离线模式 — 正在显示缓存动态</string>
+    <string name="notif_channel_messages">聊天消息</string>
+    <string name="notif_channel_messages_desc">新的翻译消息与回复通知</string>
+    <string name="notif_channel_likes">点赞</string>
+    <string name="notif_channel_likes_desc">有人点赞你的作品或动态时通知</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / 月</string>
+    <string name="plus_tier_summary">可选订阅，解锁视频发布与 Plus 徽章。</string>
+    <string name="plus_creator_note">免费版包含文字、照片、艺术、无限翻译、母语房间、测验、发音练习与免费视频学习室，全程无广告。</string>
+</resources>

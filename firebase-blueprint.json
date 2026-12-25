@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private user account settings, language goals, interests, theme preference, and membership tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "country": { "type": "string", "description": "Country or region label." },
+        "bio": { "type": "string", "description": "Short personal bio for language partners." },
+        "nativeLanguage": { "type": "string", "description": "User's native language." },
+        "targetLanguage": { "type": "string", "description": "Language the user is learning." },
+        "interests": { "type": "array", "description": "Up to 10 shared interest tags." },
+        "plusMember": { "type": "boolean", "description": "Whether LinguaLink Plus art/video sharing is enabled." },
+        "locationOnlyPosts": { "type": "boolean", "description": "When true, user's posts are visible only to people in their location." },
+        "themePreset": { "type": "string", "description": "Selected theme palette preset." },
+        "darkMode": { "type": "boolean", "description": "Dark mode toggle preference." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether new message and like notifications are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "nativeLanguage", "targetLanguage", "plusMember", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII matchmaking profile discoverable by other authenticated users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "country": { "type": "string", "description": "Country or city label." },
+        "bio": { "type": "string", "description": "Short intro bio." },
+        "nativeLanguage": { "type": "string", "description": "Native language spoken." },
+        "targetLanguage": { "type": "string", "description": "Target language being learned." },
+        "interests": { "type": "array", "description": "Up to 10 interest tags." },
+        "avatarColorIndex": { "type": "integer", "description": "Palette index for avatar ring." },
+        "plusMember": { "type": "boolean", "description": "Shows Plus badge if active." },
+        "discoverable": { "type": "boolean", "description": "Allows listing in peer matchmaking." },
+        "online": { "type": "boolean", "description": "Online availability indicator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "nativeLanguage", "targetLanguage", "interests", "discoverable", "online", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Direct chats, native speaker rooms, and free language-exchange video study rooms.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Room title." },
+        "roomType": { "type": "string", "enum": ["DIRECT", "NATIVE", "STUDY_VIDEO"], "description": "Type of conversation room." },
+        "language": { "type": "string", "description": "Primary practice language." },
+        "topic": { "type": "string", "description": "Room conversation topic." },
+        "createdBy": { "type": "string", "description": "Creator UID." },
+        "memberUids": { "type": "array", "description": "Up to 20 participant UIDs for direct/study rooms." },
+        "discoverable": { "type": "boolean", "description": "True for public native and study video rooms." },
+        "lastMessage": { "type": "string", "description": "Latest message preview." },
+        "lastSenderName": { "type": "string", "description": "Sender of latest message." },
+        "videoActiveCount": { "type": "integer", "description": "Active participants in video study room." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "roomType", "language", "createdBy", "memberUids", "discoverable", "videoActiveCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time translated chat message inside a chat room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "description": "Parent chat room ID." },
+        "senderId": { "type": "string", "description": "Sender UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderNativeLang": { "type": "string", "description": "Sender native language." },
+        "englishText": { "type": "string", "description": "English base message text." },
+        "translatedText": { "type": "string", "description": "Translated text for target language." },
+        "targetLanguage": { "type": "string", "description": "Target translation language." },
+        "pronunciationNote": { "type": "string", "description": "Optional pronunciation phonetic tip." },
+        "memberUids": { "type": "array", "description": "Denormalized room member UIDs." },
+        "discoverable": { "type": "boolean", "description": "Denormalized public room flag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["roomId", "senderId", "senderName", "englishText", "targetLanguage", "memberUids", "discoverable", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Global art, photo, and video showcase post shared by LinguaLink Plus members.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Post creator UID." },
+        "authorName": { "type": "string", "description": "Post creator display name." },
+        "authorLang": { "type": "string", "description": "Creator native language." },
+        "caption": { "type": "string", "description": "Caption in English." },
+        "translatedCaption": { "type": "string", "description": "Optional translated caption." },
+        "mediaType": { "type": "string", "enum": ["TEXT", "ART", "PHOTO", "VIDEO"], "description": "Type of post (TEXT is free for everyone; media requires Plus)." },
+        "mediaUri": { "type": "string", "description": "Optional media URI or reference." },
+        "drawableKey": { "type": "string", "description": "Optional bundled showcase artwork key." },
+        "authorLocation": { "type": "string", "description": "Display label for author's city or country." },
+        "locationScope": { "type": "string", "enum": ["GLOBAL", "LOCAL_ONLY"], "description": "Global feed vs local-location-only visibility." },
+        "locationKey": { "type": "string", "description": "Normalized lowercase location key for local filtering." },
+        "likesCount": { "type": "integer", "description": "Total like count." },
+        "likedByUids": { "type": "array", "description": "Up to 50 UIDs who liked the post." },
+        "reportCount": { "type": "integer", "description": "Count of explicit content reports." },
+        "reported": { "type": "boolean", "description": "True if hidden due to explicit content report." },
+        "hiddenReason": { "type": "string", "description": "Reason a post was hidden." },
+        "publicVisible": { "type": "boolean", "description": "True for visible feed posts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "caption", "mediaType", "likesCount", "likedByUids", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Report filed against explicit or abusive posts or messages.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["POST", "MESSAGE"] },
+        "targetId": { "type": "string" },
+        "targetAuthorId": { "type": "string" },
+        "reason": { "type": "string" },
+        "snippet": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ACTIONED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "targetAuthorId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "UserModeration": {
+      "title": "UserModeration",
+      "description": "Tracks active 1-week bans for explicit content violations or reports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bannedUntil": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string" },
+        "violationCount": { "type": "integer" },
+        "reportedBy": { "type": "string" },
+        "lastReportId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bannedUntil", "reason", "violationCount", "reportedBy", "createdAt", "updatedAt"]
+    },
+    "RecentActivity": {
+      "title": "RecentActivity",
+      "description": "User-scoped recent activity log cached for offline viewing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "activityType": { "type": "string", "enum": ["MESSAGE", "LIKE", "QUIZ", "PRONUNCIATION", "MATCH"], "description": "Activity category." },
+        "title": { "type": "string", "description": "Short activity headline." },
+        "summary": { "type": "string", "description": "Activity detail text." },
+        "read": { "type": "boolean", "description": "Whether activity was opened." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "activityType", "title", "summary", "read", "createdAt", "updatedAt"]
+    },
+    "SavedPhrase": {
+      "title": "SavedPhrase",
+      "description": "Bookmarked English phrase and translation saved from chat or practice.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "englishText": { "type": "string", "description": "English source phrase." },
+        "translatedText": { "type": "string", "description": "Translated target phrase." },
+        "targetLanguage": { "type": "string", "description": "Target language name." },
+        "phoneticHint": { "type": "string", "description": "Pronunciation guide." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "englishText", "translatedText", "targetLanguage", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Private user settings and profile configuration."
+    },
+    "/users/{userId}/recentActivity/{activityId}": {
+      "schema": { "$ref": "#/entities/RecentActivity" },
+      "description": "User-scoped offline-cached activity log."
+    },
+    "/users/{userId}/savedPhrases/{phraseId}": {
+      "schema": { "$ref": "#/entities/SavedPhrase" },
+      "description": "User-scoped saved phrasebook."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII matchmaking peer profiles."
+    },
+    "/chatRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Direct chats, native speaker rooms, and free video study rooms."
+    },
+    "/chatRooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside chat rooms with real-time translation fields."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Open global/local writings feed and Plus art, photo, and video gallery posts."
+    },
+    "/contentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Reports filed against explicit or abusive content."
+    },
+    "/userModeration/{userId}": {
+      "schema": { "$ref": "#/entities/UserModeration" },
+      "description": "1-week ban moderation records enforced server-side."
+    }
+  }
+}

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">世界とつながり、自然に翻訳。</string>
+    <string name="sign_in_google">Googleでログイン</string>
+    <string name="sign_out">ログアウト</string>
+    <string name="nav_chats">チャット</string>
+    <string name="nav_discover">さがす</string>
+    <string name="nav_learn">学ぶ</string>
+    <string name="nav_gallery">ギャラリー</string>
+    <string name="nav_profile">プロフィール</string>
+    <string name="offline_banner">オフライン — キャッシュを表示中</string>
+    <string name="notif_channel_messages">チャットメッセージ</string>
+    <string name="notif_channel_messages_desc">翻訳された新着メッセージと返信の通知</string>
+    <string name="notif_channel_likes">いいね</string>
+    <string name="notif_channel_likes_desc">投稿にいいねが届いたときの通知</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / 月</string>
+    <string name="plus_tier_summary">動画投稿とPlusバッジを解放する任意のサブスクリプション。</string>
+    <string name="plus_creator_note">無料プランには文章・写真・アート、無制限翻訳、ルーム、クイズ、発音練習、無料ビデオ学習室が含まれます（広告なし）。</string>
+</resources>

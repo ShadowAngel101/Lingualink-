@@ -1,0 +1,733 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified main owner & data controller (moderation oversight only; no access to private E2EE plaintext or recovery vaults)
+    function isAppController() {
+      return isSignedIn() &&
+        request.auth.token.email == 'analyistai@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidTimestampOnCreate(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Server-side 1-week ban check: blocks banned users from creating posts, rooms, or messages
+    function isNotBanned() {
+      return !exists(/databases/$(database)/documents/userModeration/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/userModeration/$(request.auth.uid)).data.bannedUntil <= request.time;
+    }
+
+    function isValidSocialLinks(links) {
+      return links is map &&
+        links.size() <= 6 &&
+        links.keys().hasOnly(['instagram', 'x', 'tiktok', 'youtube', 'linkedin', 'facebook']);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+        data.nativeLanguage is string && data.nativeLanguage.size() >= 1 && data.nativeLanguage.size() <= 40 &&
+        data.targetLanguage is string && data.targetLanguage.size() >= 1 && data.targetLanguage.size() <= 40 &&
+        (!('interests' in data) || isValidBoundedStringList(data.interests, 10)) &&
+        (!('socialLinks' in data) || isValidSocialLinks(data.socialLinks)) &&
+        (!('showSocialLinksPublic' in data) || data.showSocialLinksPublic is bool) &&
+        data.plusMember is bool &&
+        (!('locationOnlyPosts' in data) || data.locationOnlyPosts is bool) &&
+        (!('themePreset' in data) || (data.themePreset is string && data.themePreset in ['TEAL', 'CORAL', 'LAVENDER', 'SAGE', 'SUNSET', 'SKY', 'SEA'])) &&
+        (!('darkMode' in data) || data.darkMode is bool) &&
+        (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+        (!('recoveryVaultId' in data) || data.recoveryVaultId == '' || isValidInviteCode(data.recoveryVaultId)) &&
+        (!('recoveryType' in data) || data.recoveryType in ['', 'CODE', 'PASSWORD']) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecoveryVault(data) {
+      return isValidInviteCode(data.vaultId) &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.recoveryType is string && data.recoveryType in ['CODE', 'PASSWORD'] &&
+        data.kdfAlgo is string && data.kdfAlgo in ['PBKDF2-HMAC-SHA256', 'PBKDF2-HMAC-SHA1'] &&
+        data.kdfIterations is int && data.kdfIterations >= 100000 && data.kdfIterations <= 500000 &&
+        data.verifierSaltBase64 is string && data.verifierSaltBase64.size() >= 16 && data.verifierSaltBase64.size() <= 64 &&
+        data.verifierHashBase64 is string && data.verifierHashBase64.size() >= 32 && data.verifierHashBase64.size() <= 128 &&
+        data.backupSaltBase64 is string && data.backupSaltBase64.size() >= 16 && data.backupSaltBase64.size() <= 64 &&
+        data.backupIvBase64 is string && data.backupIvBase64.size() >= 12 && data.backupIvBase64.size() <= 64 &&
+        data.encryptedBackupBase64 is string && data.encryptedBackupBase64.size() >= 16 && data.encryptedBackupBase64.size() <= 32000 &&
+        (!('recoveryHint' in data) || (data.recoveryHint is string && data.recoveryHint.size() <= 60)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+        data.nativeLanguage is string && data.nativeLanguage.size() >= 1 && data.nativeLanguage.size() <= 40 &&
+        data.targetLanguage is string && data.targetLanguage.size() >= 1 && data.targetLanguage.size() <= 40 &&
+        isValidBoundedStringList(data.interests, 10) &&
+        (!('socialLinks' in data) || isValidSocialLinks(data.socialLinks)) &&
+        (!('avatarColorIndex' in data) || (data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 10)) &&
+        (!('plusMember' in data) || data.plusMember is bool) &&
+        data.discoverable is bool &&
+        data.online is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatRoom(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.roomType is string && data.roomType in ['DIRECT', 'NATIVE', 'STUDY_VIDEO'] &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 160)) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        isValidBoundedStringList(data.memberUids, 50) &&
+        data.discoverable is bool &&
+        (!('inviteCode' in data) || data.inviteCode == '' || isValidInviteCode(data.inviteCode)) &&
+        (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 400)) &&
+        (!('lastSenderName' in data) || (data.lastSenderName is string && data.lastSenderName.size() <= 60)) &&
+        data.videoActiveCount is int && data.videoActiveCount >= 0 && data.videoActiveCount <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomInvite(data) {
+      return isValidInviteCode(data.inviteCode) &&
+        data.roomId is string && isValidId(data.roomId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.roomType is string && data.roomType in ['NATIVE', 'STUDY_VIDEO'] &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        data.discoverable is bool &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.roomId is string && isValidId(data.roomId) &&
+        data.senderId is string && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+        (!('senderNativeLang' in data) || (data.senderNativeLang is string && data.senderNativeLang.size() <= 40)) &&
+        data.englishText is string && data.englishText.size() >= 1 && data.englishText.size() <= 2000 &&
+        (!('translatedText' in data) || (data.translatedText is string && data.translatedText.size() <= 2000)) &&
+        data.targetLanguage is string && data.targetLanguage.size() >= 1 && data.targetLanguage.size() <= 40 &&
+        (!('pronunciationNote' in data) || (data.pronunciationNote is string && data.pronunciationNote.size() <= 500)) &&
+        isValidBoundedStringList(data.memberUids, 50) &&
+        data.discoverable is bool &&
+        (!('encrypted' in data) || data.encrypted is bool) &&
+        (!('encryptionAlgo' in data) || (data.encryptionAlgo is string && data.encryptionAlgo.size() <= 60)) &&
+        (!('ciphertextBase64' in data) || (data.ciphertextBase64 is string && data.ciphertextBase64.size() <= 16000)) &&
+        (!('ivBase64' in data) || (data.ivBase64 is string && data.ivBase64.size() <= 64)) &&
+        (!('wrappedKeys' in data) || (data.wrappedKeys is map && data.wrappedKeys.size() <= 20)) &&
+        (!('senderKeyFingerprint' in data) || (data.senderKeyFingerprint is string && data.senderKeyFingerprint.size() <= 120)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserPublicKey(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.publicKeyBase64 is string && data.publicKeyBase64.size() >= 200 && data.publicKeyBase64.size() <= 2000 &&
+        data.keyFingerprint is string && data.keyFingerprint.size() >= 16 && data.keyFingerprint.size() <= 120 &&
+        data.keyAlgorithm is string && data.keyAlgorithm == 'RSA-2048-OAEP-SHA256' &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        (!('authorLang' in data) || (data.authorLang is string && data.authorLang.size() <= 40)) &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 500 &&
+        (!('translatedCaption' in data) || (data.translatedCaption is string && data.translatedCaption.size() <= 500)) &&
+        data.mediaType is string && data.mediaType in ['TEXT', 'ART', 'PHOTO', 'VIDEO'] &&
+        (!('mediaUri' in data) || (data.mediaUri is string && data.mediaUri.size() <= 1000)) &&
+        (!('drawableKey' in data) || (data.drawableKey is string && data.drawableKey.size() <= 60)) &&
+        (!('authorLocation' in data) || (data.authorLocation is string && data.authorLocation.size() <= 60)) &&
+        (!('locationScope' in data) || (data.locationScope is string && data.locationScope in ['GLOBAL', 'LOCAL_ONLY'])) &&
+        (!('locationKey' in data) || (data.locationKey is string && data.locationKey.size() <= 60)) &&
+        data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000 &&
+        isValidBoundedStringList(data.likedByUids, 50) &&
+        (!('repostsCount' in data) || (data.repostsCount is int && data.repostsCount >= 0 && data.repostsCount <= 1000000)) &&
+        (!('repostedFromPostId' in data) || (data.repostedFromPostId is string && data.repostedFromPostId.size() <= 128)) &&
+        (!('repostedFromAuthorName' in data) || (data.repostedFromAuthorName is string && data.repostedFromAuthorName.size() <= 60)) &&
+        (!('reportCount' in data) || (data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 1000)) &&
+        (!('reported' in data) || data.reported is bool) &&
+        (!('hiddenReason' in data) || (data.hiddenReason is string && data.hiddenReason.size() <= 160)) &&
+        data.publicVisible is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidContentReport(data) {
+      return data.reporterId is string && data.reporterId.size() <= 128 &&
+        data.targetType is string && data.targetType in ['POST', 'MESSAGE'] &&
+        data.targetId is string && isValidId(data.targetId) &&
+        data.targetAuthorId is string && data.targetAuthorId.size() >= 1 && data.targetAuthorId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 120 &&
+        (!('snippet' in data) || (data.snippet is string && data.snippet.size() <= 200)) &&
+        data.status is string && data.status in ['OPEN', 'ACTIONED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserModeration(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.bannedUntil is timestamp &&
+        data.bannedUntil <= request.time + duration.value(8, 'd') &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 160 &&
+        data.violationCount is int && data.violationCount >= 1 && data.violationCount <= 1000 &&
+        data.reportedBy is string && data.reportedBy.size() <= 128 &&
+        (!('lastReportId' in data) || (data.lastReportId is string && data.lastReportId.size() <= 128)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecentActivity(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.activityType is string && data.activityType in ['MESSAGE', 'LIKE', 'QUIZ', 'PRONUNCIATION', 'MATCH', 'MODERATION'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.read is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedPhrase(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.englishText is string && data.englishText.size() >= 1 && data.englishText.size() <= 500 &&
+        data.translatedText is string && data.translatedText.size() >= 1 && data.translatedText.size() <= 500 &&
+        data.targetLanguage is string && data.targetLanguage.size() >= 1 && data.targetLanguage.size() <= 40 &&
+        (!('phoneticHint' in data) || (data.phoneticHint is string && data.phoneticHint.size() <= 200)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- /users/{userId} (Private settings, owner only) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().plusMember == false &&
+        incoming().keys().hasAll(['userId', 'displayName', 'nativeLanguage', 'targetLanguage', 'plusMember', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'socialLinks', 'showSocialLinksPublic', 'plusMember', 'locationOnlyPosts', 'themePreset', 'darkMode', 'notificationsEnabled', 'recoveryVaultId', 'recoveryType', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidUserSettings(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidUserSettings(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'socialLinks', 'showSocialLinksPublic', 'locationOnlyPosts', 'themePreset', 'darkMode', 'notificationsEnabled', 'recoveryVaultId', 'recoveryType', 'updatedAt'])) ||
+          (isAppController() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['plusMember', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- /users/{userId}/subscriptionReceipts/{receiptId} (Google Play receipt audit log) ---
+      match /subscriptionReceipts/{receiptId} {
+        allow get: if isValidId(userId) && isValidId(receiptId) && (isOwner(userId) || isAppController());
+        allow list: if isOwner(userId) || isAppController();
+
+        allow create: if isValidId(userId) && isValidId(receiptId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().productId is string && incoming().productId == 'lingualink_plus_monthly' &&
+          incoming().purchaseToken is string && incoming().purchaseToken.size() >= 10 && incoming().purchaseToken.size() <= 2000 &&
+          incoming().orderId is string && incoming().orderId.size() <= 128 &&
+          incoming().acknowledged is bool &&
+          incoming().autoRenewing is bool &&
+          incoming().purchaseTimeMillis is int && incoming().purchaseTimeMillis > 0 &&
+          incoming().keys().hasAll(['userId', 'productId', 'purchaseToken', 'orderId', 'acknowledged', 'autoRenewing', 'purchaseTimeMillis', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'productId', 'purchaseToken', 'orderId', 'acknowledged', 'autoRenewing', 'purchaseTimeMillis', 'createdAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt);
+
+        allow update, delete: if false;
+      }
+
+      // --- /users/{userId}/recentActivity/{activityId} ---
+      match /recentActivity/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(activityId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'activityType', 'title', 'summary', 'read', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'activityType', 'title', 'summary', 'read', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          isValidRecentActivity(incoming());
+
+        allow update: if isValidId(userId) && isValidId(activityId) &&
+          isOwner(userId) &&
+          isValidRecentActivity(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'title', 'summary', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(activityId) && isOwner(userId);
+      }
+
+      // --- /users/{userId}/savedPhrases/{phraseId} ---
+      match /savedPhrases/{phraseId} {
+        allow get: if isValidId(userId) && isValidId(phraseId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(phraseId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'englishText', 'translatedText', 'targetLanguage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'englishText', 'translatedText', 'targetLanguage', 'phoneticHint', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          isValidSavedPhrase(incoming());
+
+        allow update: if isValidId(userId) && isValidId(phraseId) &&
+          isOwner(userId) &&
+          isValidSavedPhrase(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['englishText', 'translatedText', 'targetLanguage', 'phoneticHint', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(phraseId) && isOwner(userId);
+      }
+
+      // --- /users/{userId}/savedProfiles/{peerId} (Bookmarked language partners) ---
+      match /savedProfiles/{peerId} {
+        allow get: if isValidId(userId) && isValidId(peerId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(peerId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().peerId == peerId &&
+          incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 60 &&
+          (!('country' in incoming()) || (incoming().country is string && incoming().country.size() <= 60)) &&
+          (!('bio' in incoming()) || (incoming().bio is string && incoming().bio.size() <= 240)) &&
+          incoming().nativeLanguage is string && incoming().nativeLanguage.size() <= 40 &&
+          incoming().targetLanguage is string && incoming().targetLanguage.size() <= 40 &&
+          (!('interests' in incoming()) || isValidBoundedStringList(incoming().interests, 10)) &&
+          (!('avatarColorIndex' in incoming()) || (incoming().avatarColorIndex is int && incoming().avatarColorIndex >= 0 && incoming().avatarColorIndex <= 10)) &&
+          incoming().keys().hasAll(['userId', 'peerId', 'displayName', 'nativeLanguage', 'targetLanguage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'peerId', 'displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'avatarColorIndex', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(peerId) && isOwner(userId);
+      }
+
+      // --- /users/{userId}/savedPosts/{postId} (Bookmarked feed posts) ---
+      match /savedPosts/{postId} {
+        allow get: if isValidId(userId) && isValidId(postId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(postId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().postId == postId &&
+          incoming().authorId is string && incoming().authorId.size() <= 128 &&
+          incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 60 &&
+          (!('authorLang' in incoming()) || (incoming().authorLang is string && incoming().authorLang.size() <= 40)) &&
+          incoming().caption is string && incoming().caption.size() >= 1 && incoming().caption.size() <= 500 &&
+          (!('translatedCaption' in incoming()) || (incoming().translatedCaption is string && incoming().translatedCaption.size() <= 500)) &&
+          incoming().mediaType is string && incoming().mediaType in ['TEXT', 'ART', 'PHOTO', 'VIDEO'] &&
+          (!('mediaUri' in incoming()) || (incoming().mediaUri is string && incoming().mediaUri.size() <= 1000)) &&
+          (!('drawableKey' in incoming()) || (incoming().drawableKey is string && incoming().drawableKey.size() <= 60)) &&
+          (!('authorLocation' in incoming()) || (incoming().authorLocation is string && incoming().authorLocation.size() <= 60)) &&
+          (!('locationScope' in incoming()) || (incoming().locationScope is string && incoming().locationScope in ['GLOBAL', 'LOCAL_ONLY'])) &&
+          incoming().keys().hasAll(['userId', 'postId', 'authorId', 'authorName', 'caption', 'mediaType', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'postId', 'authorId', 'authorName', 'authorLang', 'caption', 'translatedCaption', 'mediaType', 'mediaUri', 'drawableKey', 'authorLocation', 'locationScope', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(postId) && isOwner(userId);
+      }
+
+      // --- /users/{userId}/friends/{peerId} (Added friends list, owner-only) ---
+      match /friends/{peerId} {
+        allow get: if isValidId(userId) && isValidId(peerId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(peerId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().peerId == peerId &&
+          incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 60 &&
+          (!('country' in incoming()) || (incoming().country is string && incoming().country.size() <= 60)) &&
+          (!('bio' in incoming()) || (incoming().bio is string && incoming().bio.size() <= 240)) &&
+          incoming().nativeLanguage is string && incoming().nativeLanguage.size() <= 40 &&
+          incoming().targetLanguage is string && incoming().targetLanguage.size() <= 40 &&
+          (!('interests' in incoming()) || isValidBoundedStringList(incoming().interests, 10)) &&
+          (!('avatarColorIndex' in incoming()) || (incoming().avatarColorIndex is int && incoming().avatarColorIndex >= 0 && incoming().avatarColorIndex <= 10)) &&
+          incoming().keys().hasAll(['userId', 'peerId', 'displayName', 'nativeLanguage', 'targetLanguage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'peerId', 'displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'avatarColorIndex', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(peerId) && isOwner(userId);
+      }
+    }
+
+    // --- /publicProfiles/{userId} (Non-PII matchmaking cards) ---
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || existing().discoverable == true);
+      allow list: if isSignedIn() && resource.data.discoverable == true;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        (!('plusMember' in incoming()) || incoming().plusMember == false) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'nativeLanguage', 'targetLanguage', 'interests', 'discoverable', 'online', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'socialLinks', 'avatarColorIndex', 'plusMember', 'discoverable', 'online', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidPublicProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'country', 'bio', 'nativeLanguage', 'targetLanguage', 'interests', 'socialLinks', 'avatarColorIndex', 'discoverable', 'online', 'updatedAt'])) ||
+          (isAppController() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['plusMember', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- /chatRooms/{roomId} ---
+    match /chatRooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn() && (request.auth.uid in existing().memberUids || existing().discoverable == true);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || resource.data.discoverable == true);
+
+      allow create: if isValidId(roomId) &&
+        isSignedIn() &&
+        isNotBanned() &&
+        incoming().createdBy == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['title', 'roomType', 'language', 'createdBy', 'memberUids', 'discoverable', 'videoActiveCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'roomType', 'language', 'topic', 'createdBy', 'memberUids', 'discoverable', 'inviteCode', 'lastMessage', 'lastSenderName', 'videoActiveCount', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidChatRoom(incoming());
+
+      allow update: if isValidId(roomId) &&
+        isSignedIn() &&
+        isValidChatRoom(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Room creator may also rotate/assign inviteCode
+          (existing().createdBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderName', 'topic', 'title', 'videoActiveCount', 'memberUids', 'inviteCode', 'updatedAt'])) ||
+          // Existing members can update chat preview/title/topic/presence/membership
+          (request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderName', 'topic', 'title', 'videoActiveCount', 'memberUids', 'updatedAt'])) ||
+          // Discoverable public room interactions
+          (existing().discoverable == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderName', 'videoActiveCount', 'memberUids', 'updatedAt'])) ||
+          // Joining a shared non-DIRECT private room via an active /roomInvites/{inviteCode}
+          (existing().roomType != 'DIRECT' &&
+            isNotBanned() &&
+            'inviteCode' in existing() &&
+            isValidInviteCode(existing().inviteCode) &&
+            exists(/databases/$(database)/documents/roomInvites/$(existing().inviteCode)) &&
+            !(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(roomId) && isSignedIn() && existing().createdBy == request.auth.uid;
+
+      // --- /chatRooms/{roomId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow get: if isValidId(roomId) && isValidId(messageId) &&
+          isSignedIn() && (
+            request.auth.uid in existing().memberUids ||
+            existing().discoverable == true ||
+            (
+              exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+              get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType != 'DIRECT' &&
+              request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(roomId)).data.memberUids
+            )
+          );
+        allow list: if isSignedIn() && (
+          request.auth.uid in resource.data.memberUids ||
+          resource.data.discoverable == true ||
+          (
+            exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+            get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType != 'DIRECT' &&
+            request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(roomId)).data.memberUids
+          )
+        );
+
+        allow create: if isValidId(roomId) && isValidId(messageId) &&
+          isSignedIn() &&
+          isNotBanned() &&
+          incoming().roomId == roomId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().keys().hasAll(['roomId', 'senderId', 'senderName', 'englishText', 'targetLanguage', 'memberUids', 'discoverable', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['roomId', 'senderId', 'senderName', 'senderNativeLang', 'englishText', 'translatedText', 'targetLanguage', 'pronunciationNote', 'memberUids', 'discoverable', 'encrypted', 'encryptionAlgo', 'ciphertextBase64', 'ivBase64', 'wrappedKeys', 'senderKeyFingerprint', 'createdAt', 'updatedAt']) &&
+          isValidTimestampOnCreate(incoming().createdAt) &&
+          isValidChatMessage(incoming()) &&
+          exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+          (
+            get(/databases/$(database)/documents/chatRooms/$(roomId)).data.discoverable == true ||
+            request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(roomId)).data.memberUids
+          );
+
+        allow update: if isValidId(roomId) && isValidId(messageId) &&
+          isSignedIn() &&
+          isValidChatMessage(incoming()) &&
+          incoming().roomId == existing().roomId &&
+          incoming().senderId == existing().senderId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (existing().senderId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['englishText', 'translatedText', 'targetLanguage', 'pronunciationNote', 'encrypted', 'encryptionAlgo', 'ciphertextBase64', 'ivBase64', 'wrappedKeys', 'senderKeyFingerprint', 'updatedAt'])) ||
+            ((request.auth.uid in existing().memberUids ||
+              existing().discoverable == true ||
+              (exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+                get(/databases/$(database)/documents/chatRooms/$(roomId)).data.roomType != 'DIRECT' &&
+                request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(roomId)).data.memberUids)) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['translatedText', 'targetLanguage', 'pronunciationNote', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(roomId) && isValidId(messageId) && isSignedIn() && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- /roomInvites/{inviteCode} (Unguessable room invite lookup; no scraping) ---
+    match /roomInvites/{inviteCode} {
+      allow get: if isValidInviteCode(inviteCode) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidInviteCode(inviteCode) &&
+        isSignedIn() &&
+        isNotBanned() &&
+        incoming().inviteCode == inviteCode &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().keys().hasAll(['inviteCode', 'roomId', 'title', 'roomType', 'language', 'discoverable', 'createdBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['inviteCode', 'roomId', 'title', 'roomType', 'language', 'discoverable', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidRoomInvite(incoming()) &&
+        exists(/databases/$(database)/documents/chatRooms/$(incoming().roomId)) &&
+        get(/databases/$(database)/documents/chatRooms/$(incoming().roomId)).data.roomType != 'DIRECT';
+
+      allow update: if false;
+      allow delete: if isValidInviteCode(inviteCode) && isSignedIn() && existing().createdBy == request.auth.uid;
+    }
+
+    // --- /communityPosts/{postId} (Open global/local feed + Plus art/photo/video gallery) ---
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && (existing().publicVisible == true || existing().authorId == request.auth.uid || isAppController());
+      allow list: if isSignedIn() && (resource.data.publicVisible == true || resource.data.authorId == request.auth.uid || isAppController());
+
+      allow create: if isValidId(postId) &&
+        isSignedIn() &&
+        isNotBanned() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().publicVisible == true &&
+        incoming().likesCount == 0 &&
+        (!('repostsCount' in incoming()) || incoming().repostsCount == 0) &&
+        (!('reportCount' in incoming()) || incoming().reportCount == 0) &&
+        (!('reported' in incoming()) || incoming().reported == false) &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'caption', 'mediaType', 'likesCount', 'likedByUids', 'publicVisible', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'authorName', 'authorLang', 'caption', 'translatedCaption', 'mediaType', 'mediaUri', 'drawableKey', 'authorLocation', 'locationScope', 'locationKey', 'likesCount', 'likedByUids', 'repostsCount', 'repostedFromPostId', 'repostedFromAuthorName', 'reportCount', 'reported', 'hiddenReason', 'publicVisible', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidCommunityPost(incoming());
+
+      allow update: if isValidId(postId) &&
+        isSignedIn() &&
+        isValidCommunityPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action 1: Author updates caption or translation
+          (existing().authorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'translatedCaption', 'updatedAt'])) ||
+          // Action 2: Signed-in user likes/unlikes a public post
+          (existing().publicVisible == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedByUids', 'updatedAt']) &&
+            incoming().likesCount <= existing().likesCount + 1 &&
+            incoming().likesCount >= existing().likesCount - 1) ||
+          // Action 3: Signed-in user reports explicit content -> immediately hide post from view
+          (existing().publicVisible == true &&
+            incoming().publicVisible == false &&
+            incoming().reported == true &&
+            incoming().reportCount == (('reportCount' in existing()) ? existing().reportCount + 1 : 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['publicVisible', 'reported', 'reportCount', 'hiddenReason', 'updatedAt'])) ||
+          // Action 4: Verified app controller moderates post visibility
+          (isAppController() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['publicVisible', 'reported', 'hiddenReason', 'updatedAt'])) ||
+          // Action 5: Signed-in user increments repostsCount by 1 when reposting a public post
+          (existing().publicVisible == true &&
+            isNotBanned() &&
+            incoming().repostsCount == (('repostsCount' in existing()) ? existing().repostsCount + 1 : 1) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['repostsCount', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(postId) && isSignedIn() && (existing().authorId == request.auth.uid || isAppController());
+    }
+
+    // --- /contentReports/{reportId} (Explicit content reports) ---
+    match /contentReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAppController());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAppController());
+
+      allow create: if isValidId(reportId) &&
+        isSignedIn() &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'targetAuthorId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'targetAuthorId', 'reason', 'snippet', 'status', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidContentReport(incoming());
+
+      allow update: if isValidId(reportId) &&
+        isAppController() &&
+        isValidContentReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().targetId == existing().targetId &&
+        incoming().targetAuthorId == existing().targetAuthorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- /userModeration/{userId} (1-week ban enforcement; cannot self-clear or delete) ---
+    match /userModeration/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAppController());
+      allow list: if isAppController();
+
+      allow create: if isValidId(userId) &&
+        isSignedIn() &&
+        incoming().userId == userId &&
+        incoming().reportedBy == request.auth.uid &&
+        incoming().bannedUntil > request.time &&
+        incoming().violationCount == 1 &&
+        incoming().keys().hasAll(['userId', 'bannedUntil', 'reason', 'violationCount', 'reportedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'bannedUntil', 'reason', 'violationCount', 'reportedBy', 'lastReportId', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidUserModeration(incoming()) &&
+        (
+          userId == request.auth.uid ||
+          ('lastReportId' in incoming() && incoming().lastReportId.size() > 0 &&
+            exists(/databases/$(database)/documents/contentReports/$(incoming().lastReportId)))
+        );
+
+      allow update: if isValidId(userId) &&
+        isSignedIn() &&
+        isValidUserModeration(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().reportedBy == request.auth.uid &&
+        incoming().bannedUntil >= existing().bannedUntil &&
+        incoming().violationCount == existing().violationCount + 1 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bannedUntil', 'reason', 'violationCount', 'reportedBy', 'lastReportId', 'updatedAt']) &&
+        (
+          userId == request.auth.uid ||
+          ('lastReportId' in incoming() && incoming().lastReportId.size() > 0 &&
+            exists(/databases/$(database)/documents/contentReports/$(incoming().lastReportId)))
+        );
+
+      allow delete: if false;
+    }
+
+    // --- /userKeys/{userId} (Public RSA keys for E2EE direct messages; no directory scraping) ---
+    match /userKeys/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'publicKeyBase64', 'keyFingerprint', 'keyAlgorithm', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'publicKeyBase64', 'keyFingerprint', 'keyAlgorithm', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidUserPublicKey(incoming());
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserPublicKey(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['publicKeyBase64', 'keyFingerprint', 'keyAlgorithm', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- /recoveryVaults/{vaultId} (Salted PBKDF2 hash + AES-256-GCM encrypted backup; no list scraping) ---
+    match /recoveryVaults/{vaultId} {
+      allow get: if isValidInviteCode(vaultId) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidInviteCode(vaultId) &&
+        isSignedIn() &&
+        incoming().vaultId == vaultId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['vaultId', 'ownerUid', 'recoveryType', 'kdfAlgo', 'kdfIterations', 'verifierSaltBase64', 'verifierHashBase64', 'backupSaltBase64', 'backupIvBase64', 'encryptedBackupBase64', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['vaultId', 'ownerUid', 'recoveryType', 'kdfAlgo', 'kdfIterations', 'verifierSaltBase64', 'verifierHashBase64', 'backupSaltBase64', 'backupIvBase64', 'encryptedBackupBase64', 'recoveryHint', 'createdAt', 'updatedAt']) &&
+        isValidTimestampOnCreate(incoming().createdAt) &&
+        isValidRecoveryVault(incoming());
+
+      allow update: if isValidInviteCode(vaultId) &&
+        isSignedIn() &&
+        existing().ownerUid == request.auth.uid &&
+        isValidRecoveryVault(incoming()) &&
+        incoming().vaultId == existing().vaultId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['recoveryType', 'kdfAlgo', 'kdfIterations', 'verifierSaltBase64', 'verifierHashBase64', 'backupSaltBase64', 'backupIvBase64', 'encryptedBackupBase64', 'recoveryHint', 'updatedAt']);
+
+      allow delete: if isValidInviteCode(vaultId) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

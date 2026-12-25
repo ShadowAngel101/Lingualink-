@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LinguaLink</string>
+    <string name="tagline">Weltweit vernetzen, mühelos übersetzen.</string>
+    <string name="sign_in_google">Mit Google anmelden</string>
+    <string name="sign_out">Abmelden</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_discover">Entdecken</string>
+    <string name="nav_learn">Lernen</string>
+    <string name="nav_gallery">Galerie</string>
+    <string name="nav_profile">Profil</string>
+    <string name="offline_banner">Offline-Modus — zwischengespeicherte Aktivität</string>
+    <string name="notif_channel_messages">Chat-Nachrichten</string>
+    <string name="notif_channel_messages_desc">Benachrichtigungen über neue übersetzte Nachrichten</string>
+    <string name="notif_channel_likes">Likes</string>
+    <string name="notif_channel_likes_desc">Benachrichtigungen bei Likes für deine Beiträge</string>
+    <string name="plus_tier_name">LinguaLink Plus</string>
+    <string name="plus_tier_price">$4.99 / Monat</string>
+    <string name="plus_tier_summary">Optionales Abo für Video-Uploads und Plus-Abzeichen.</string>
+    <string name="plus_creator_note">Kostenlos enthalten: Texte, Fotos, Kunst, unbegrenzte Übersetzung, Räume, Quizze, Aussprache und Videoräume — komplett werbefrei.</string>
+</resources>
